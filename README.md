@@ -62,10 +62,10 @@ You should see:
 
 | Item | Good result |
 | --- | --- |
-| `muffin` | `6.8.9+screencast4` |
-| `muffin-common` | `6.8.9+screencast4` |
-| `libmuffin0` | `6.8.9+screencast4` |
-| `gir1.2-meta-muffin-0.0` | `6.8.9+screencast4` |
+| `muffin` | `6.8.9+screencast6` |
+| `muffin-common` | `6.8.9+screencast6` |
+| `libmuffin0` | `6.8.9+screencast6` |
+| `gir1.2-meta-muffin-0.0` | `6.8.9+screencast6` |
 | `xdg-desktop-portal-xapp` | `1.2.4+screencast2` |
 | `XDG_SESSION_TYPE` | `wayland` |
 | Muffin ScreenCast `Version` | a number (for example `3`) |
@@ -191,7 +191,10 @@ sudo apt install --allow-downgrades \
 Only two packages are changed. Their version numbers get a `+screencastN`
 suffix, so it is easy to see what is installed.
 
-### Muffin 6.8.9 -> 6.8.9+screencast4
+### Muffin 6.8.9 -> 6.8.9+screencast6
+
+This build is for the normal 100% scale. The fractional scaling screen cast
+changes from `+screencast3` to `+screencast5` were removed.
 
 1. **`debian/rules`**: build with `-Dremote_desktop=true`. This turns on the
    D-Bus service `org.cinnamon.Muffin.ScreenCast`. This service does the real
@@ -199,18 +202,18 @@ suffix, so it is easy to see what is installed.
 2. **`src/backends/native/meta-renderer-native.c`**: backport of Muffin PR #948.
    Fixes a leak of DMA-BUF buffers (`CoglFramebuffer`). Without it, Cinnamon
    memory grows during screen sharing until it runs out of memory.
-3. **`src/backends/meta-screen-cast-window-stream.c`**: use the real monitor
-   scale (`roundf`) for window streams instead of `ceilf`. At 125% scale, a
-   1920x1080 window was captured as 3072x1728. That caused the lag.
-4. **`src/backends/meta-screen-cast-stream-src.c`** and
-   **`meta-screen-cast-window-stream.c`**: keep the cursor bitmap inside the
-   64x64 PipeWire cursor buffer. At 125% scale the cursor bitmap was 96x96
-   (36864 bytes) in a 16 KB buffer. That overflow crashed Cinnamon during
-   screen sharing.
-5. **`src/wayland/meta-window-wayland.c`**: backport of upstream commit
+3. **`src/wayland/meta-window-wayland.c`**: backport of upstream commit
    `e62dadc` ("Don't repeat a configure the client already acknowledged").
    Fixes an endless configure loop that used 100% of one CPU core with
    maximized Chromium/Electron windows on Wayland (Cinnamon #14196).
+4. **`src/backends/meta-screen-cast-window-stream-src.c`**: record a full
+   frame when a shared window changes. Before, it sent only cursor updates,
+   so the shared window stayed frozen.
+5. **`src/backends/meta-screen-cast-stream-src.c`**: watch the stream's
+   PipeWire links on a separate connection. PipeWire 1.6 can keep a producer
+   stream in the streaming state after the consumer stops or disconnects.
+   Capture now stops until a consumer links again. Fixes high CPU and GPU
+   use and lag after a screen share ends.
 6. `debian/changelog`: version entries for the local build.
 
 ### xdg-desktop-portal-xapp 1.2.4 -> 1.2.4+screencast2
