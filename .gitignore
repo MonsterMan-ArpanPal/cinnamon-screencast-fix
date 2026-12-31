@@ -1,0 +1,10 @@
+# Source trees, build directories and build logs (large, not part of the release)
+/src/
+*.log
+
+# Upstream reference diffs (not part of the release)
+/ref/
+
+# Local tool folders
+/.cloud-attachments/
+/.freebuff/
