@@ -1,8 +1,19 @@
 diff --git a/debian/changelog b/debian/changelog
-index f3374aa..6847d71 100644
+index f3374aa..447fd84 100644
 --- a/debian/changelog
 +++ b/debian/changelog
-@@ -1,3 +1,24 @@
+@@ -1,3 +1,35 @@
++muffin (6.8.9+screencast4) adrien; urgency=medium
++
++  * screen-cast: Keep the cursor bitmap inside the 64x64 PipeWire cursor
++    meta buffer. At fractional scaling the bitmap was larger and overflowed
++    the buffer, which crashed Cinnamon (SIGSEGV) during screen sharing.
++  * wayland: Don't repeat a configure the client already acknowledged (upstream
++    commit e62dadc). Fixes an endless configure loop that used 100% of one CPU
++    core with maximized Chromium/Electron windows (Cinnamon #14196).
++
++ -- Local Build <local@localhost>  Thu, 31 Dec 2026 16:00:00 +0000
++
 +muffin (6.8.9+screencast3) adrien; urgency=medium
 +
 +  * screen-cast: Use the real monitor scale for window streams, not ceil(),
@@ -40,6 +51,102 @@ index e023d03..ee82443 100755
  
  ifeq ($(DEB_HOST_ARCH_OS),linux)
  CONFFLAGS += \
+diff --git a/src/backends/meta-screen-cast-stream-src.c b/src/backends/meta-screen-cast-stream-src.c
+index 943fb41..acdcdaf 100644
+--- a/src/backends/meta-screen-cast-stream-src.c
++++ b/src/backends/meta-screen-cast-stream-src.c
+@@ -43,6 +43,9 @@
+ #define PRIVATE_OWNER_FROM_FIELD(TypeName, field_ptr, field_name) \
+   (TypeName *)((guint8 *)(field_ptr) - G_PRIVATE_OFFSET (TypeName, field_name))
+ 
++#define CURSOR_META_WIDTH 64
++#define CURSOR_META_HEIGHT 64
++
+ #define CURSOR_META_SIZE(width, height) \
+   (sizeof (struct spa_meta_cursor) + \
+    sizeof (struct spa_meta_bitmap) + width * height * 4)
+@@ -257,8 +260,8 @@ meta_screen_cast_stream_src_draw_cursor_into (MetaScreenCastStreamSrc  *src,
+ 
+   texture_width = cogl_texture_get_width (cursor_texture);
+   texture_height = cogl_texture_get_height (cursor_texture);
+-  width = texture_width * scale;
+-  height = texture_height * scale;
++  width = (int) roundf (texture_width * scale);
++  height = (int) roundf (texture_height * scale);
+ 
+   if (texture_width == width &&
+       texture_height == height)
+@@ -346,7 +349,9 @@ meta_screen_cast_stream_src_set_cursor_sprite_metadata (MetaScreenCastStreamSrc
+   GError *error = NULL;
+ 
+   cursor_texture = meta_cursor_sprite_get_cogl_texture (cursor_sprite);
+-  if (!cursor_texture)
++  if (!cursor_texture ||
++      cogl_texture_get_width (cursor_texture) <= 0 ||
++      cogl_texture_get_height (cursor_texture) <= 0)
+     {
+       meta_screen_cast_stream_src_set_empty_cursor_sprite_metadata (src,
+                                                                     spa_meta_cursor,
+@@ -366,15 +371,29 @@ meta_screen_cast_stream_src_set_cursor_sprite_metadata (MetaScreenCastStreamSrc
+   spa_meta_bitmap->format = SPA_VIDEO_FORMAT_RGBA;
+   spa_meta_bitmap->offset = sizeof (struct spa_meta_bitmap);
+ 
++  texture_width = cogl_texture_get_width (cursor_texture);
++  texture_height = cogl_texture_get_height (cursor_texture);
++  bitmap_width = (int) roundf (texture_width * scale);
++  bitmap_height = (int) roundf (texture_height * scale);
++
++  /* The PipeWire cursor meta buffer holds at most CURSOR_META_WIDTH x
++   * CURSOR_META_HEIGHT pixels. At fractional or HiDPI scales the scaled
++   * cursor can be larger than that. Shrink the scale so the bitmap always
++   * fits in the buffer instead of writing past its end. */
++  if (bitmap_width > CURSOR_META_WIDTH || bitmap_height > CURSOR_META_HEIGHT)
++    {
++      float fit_scale_x = (float) CURSOR_META_WIDTH / texture_width;
++      float fit_scale_y = (float) CURSOR_META_HEIGHT / texture_height;
++
++      scale = MIN (scale, MIN (fit_scale_x, fit_scale_y));
++      bitmap_width = (int) roundf (texture_width * scale);
++      bitmap_height = (int) roundf (texture_height * scale);
++    }
++
+   meta_cursor_sprite_get_hotspot (cursor_sprite, &hotspot_x, &hotspot_y);
+   spa_meta_cursor->hotspot.x = (int32_t) roundf (hotspot_x * scale);
+   spa_meta_cursor->hotspot.y = (int32_t) roundf (hotspot_y * scale);
+ 
+-  texture_width = cogl_texture_get_width (cursor_texture);
+-  texture_height = cogl_texture_get_height (cursor_texture);
+-  bitmap_width = texture_width * scale;
+-  bitmap_height = texture_height * scale;
+-
+   spa_meta_bitmap->size.width = bitmap_width;
+   spa_meta_bitmap->size.height = bitmap_height;
+   spa_meta_bitmap->stride = bitmap_width * 4;
+@@ -714,7 +733,8 @@ on_stream_param_changed (void                 *data,
+     &pod_builder,
+     SPA_TYPE_OBJECT_ParamMeta, SPA_PARAM_Meta,
+     SPA_PARAM_META_type, SPA_POD_Id (SPA_META_Cursor),
+-    SPA_PARAM_META_size, SPA_POD_Int (CURSOR_META_SIZE (64, 64)));
++    SPA_PARAM_META_size,
++    SPA_POD_Int (CURSOR_META_SIZE (CURSOR_META_WIDTH, CURSOR_META_HEIGHT)));
+ 
+   pw_stream_update_params (priv->pipewire_stream, params, G_N_ELEMENTS (params));
+ }
+diff --git a/src/backends/meta-screen-cast-window-stream-src.c b/src/backends/meta-screen-cast-window-stream-src.c
+index 1d5301b..b559d1a 100644
+--- a/src/backends/meta-screen-cast-window-stream-src.c
++++ b/src/backends/meta-screen-cast-window-stream-src.c
+@@ -142,8 +142,8 @@ maybe_draw_cursor_sprite (MetaScreenCastWindowStreamSrc *window_src,
+ 
+   meta_cursor_sprite_get_hotspot (cursor_sprite, &hotspot_x, &hotspot_y);
+ 
+-  width = cogl_texture_get_width (cursor_texture) * scale;
+-  height = cogl_texture_get_height (cursor_texture) * scale;
++  width = (int) roundf (cogl_texture_get_width (cursor_texture) * scale);
++  height = (int) roundf (cogl_texture_get_height (cursor_texture) * scale);
+   cursor_surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32,
+                                                width, height);
+ 
 diff --git a/src/backends/meta-screen-cast-window-stream.c b/src/backends/meta-screen-cast-window-stream.c
 index 493a0b3..4312257 100644
 --- a/src/backends/meta-screen-cast-window-stream.c
@@ -117,3 +224,23 @@ index 6f3cd26..3c7733c 100644
        }
        break;
  #ifdef HAVE_EGL_DEVICE
+diff --git a/src/wayland/meta-window-wayland.c b/src/wayland/meta-window-wayland.c
+index 15e318f..fa7722e 100644
+--- a/src/wayland/meta-window-wayland.c
++++ b/src/wayland/meta-window-wayland.c
+@@ -1301,7 +1301,14 @@ meta_window_wayland_finish_move_resize (MetaWindow              *window,
+       }
+     else if (needs_reconfigure)
+       {
+-        surface_state_changed (window);
++        gboolean client_acked_size =
++          acked_configuration &&
++          acked_configuration->has_size &&
++          acked_configuration->width == wl_window->last_sent_rect.width &&
++          acked_configuration->height == wl_window->last_sent_rect.height;
++
++        if (!client_acked_size)
++          surface_state_changed (window);
+       }
+   }
+ 
