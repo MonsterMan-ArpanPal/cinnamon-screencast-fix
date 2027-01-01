@@ -7,7 +7,6 @@
 set -uo pipefail
 
 STATE_DIR="/var/lib/cinnamon-screencast-fix"
-STATE_FILE="$STATE_DIR/stock-versions"
 PKGS=(muffin muffin-common libmuffin0 gir1.2-meta-muffin-0.0 xdg-desktop-portal-xapp)
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -21,25 +20,18 @@ stock_version() {
     | grep -v '+screencast' | sort -V | tail -n 1
 }
 
-# Use the versions saved by install.sh when they exist.
-# Otherwise find the current stock versions in the apt repositories.
+# Find the current stock versions in the apt repositories.
 specs=()
-if [ -f "$STATE_FILE" ]; then
-  while read -r p v; do
-    specs+=("$p=$v")
-  done < "$STATE_FILE"
-else
-  for p in "${PKGS[@]}"; do
+for p in "${PKGS[@]}"; do
+  v="$(stock_version "$p")"
+  if [ -z "$v" ]; then
+    echo "No stock version found for $p. Running apt-get update..."
+    apt-get update -q
     v="$(stock_version "$p")"
-    if [ -z "$v" ]; then
-      echo "No stock version found for $p. Running apt-get update..."
-      apt-get update -q
-      v="$(stock_version "$p")"
-    fi
-    [ -n "$v" ] || fail "Cannot find the stock Mint version of $p."
-    specs+=("$p=$v")
-  done
-fi
+  fi
+  [ -n "$v" ] || fail "Cannot find the stock Mint version of $p."
+  specs+=("$p=$v")
+done
 
 echo "Installing stock Mint packages:"
 printf '  %s\n' "${specs[@]}"

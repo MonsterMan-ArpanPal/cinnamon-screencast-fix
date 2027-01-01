@@ -1,8 +1,9 @@
 # Cinnamon Screen Sharing Fix for Linux Mint 27 (Wayland)
 
-This fix makes screen sharing work on **Linux Mint 27 Cinnamon Wayland** at
-100% display scale. You can share your whole screen or one window in Google
-Meet, Chrome, Brave, Discord and other apps that use the ScreenCast portal.
+This is a **temporary fix** for Linux Mint 27 Cinnamon Wayland at 100% display
+scale, until Mint 28 adds screen sharing. You can share your whole screen or
+one window in Google Meet, Chrome, Brave, Discord and other apps that use the
+ScreenCast portal.
 
 It installs two small rebuilds of Mint packages:
 
@@ -10,9 +11,11 @@ It installs two small rebuilds of Mint packages:
 - **xdg-desktop-portal-xapp** (the portal backend) with a ScreenCast backend
   that uses the Muffin ScreenCast service.
 
-You can go back to the stock Mint packages at any time. Nothing else on your
-computer is changed. No config files, no network settings, no kernel changes,
-no extra services, no new apt repositories.
+The fix is temporary. It does not hold or pin any package. A normal Mint update
+that ships a newer `muffin` or `xdg-desktop-portal-xapp` puts the stock packages
+back automatically. You can also remove the fix at any time with one command.
+Nothing else on your computer is changed: no config files, no network settings,
+no kernel changes, no extra services and no new apt repositories.
 
 ---
 
@@ -52,9 +55,8 @@ new login. After that, run the check command in section 2.
 **What the script does**
 
 - It checks that you are on Linux Mint 27, amd64.
-- It saves the versions of the stock Mint packages in
-  `/var/lib/cinnamon-screencast-fix/stock-versions`. This is used for revert.
-- It installs the 5 packages in `debs/` with `apt`.
+- It installs the 5 packages in `debs/` with `apt` and removes the old state
+  folder from earlier versions, so the fix leaves no extra files.
 - It checks that the right versions are installed.
 - **If the install fails or the version check fails, it puts the stock Mint
   packages back automatically.** Then your system is unchanged.
@@ -80,11 +82,11 @@ The script prints `PASS` or `FAIL` for each item:
 | Check | Good result |
 | --- | --- |
 | System | Linux Mint 27, amd64, Wayland, Cinnamon |
-| `muffin` | `6.8.9+screencast7` |
-| `muffin-common` | `6.8.9+screencast7` |
-| `libmuffin0` | `6.8.9+screencast7` |
-| `gir1.2-meta-muffin-0.0` | `6.8.9+screencast7` |
-| `xdg-desktop-portal-xapp` | `1.2.4+screencast5` |
+| `muffin` | `6.8.9+mint27+screencast8` |
+| `muffin-common` | `6.8.9+mint27+screencast8` |
+| `libmuffin0` | `6.8.9+mint27+screencast8` |
+| `gir1.2-meta-muffin-0.0` | `6.8.9+mint27+screencast8` |
+| `xdg-desktop-portal-xapp` | `1.2.4+mint27+screencast6` |
 | Portal backend file | `xapp-screencast.portal` is installed |
 | Services | PipeWire, `xdg-desktop-portal` and `xdg-desktop-portal-xapp` are active |
 | Muffin ScreenCast service | a version number, for example `3` |
@@ -157,10 +159,9 @@ The script puts the stock Linux Mint 27 packages back:
 - `gir1.2-meta-muffin-0.0=6.8.9+mint27`
 - `xdg-desktop-portal-xapp=1.2.4+mint27`
 
-It uses the exact versions saved at install time. If the saved file is missing,
-it finds the current stock versions from the apt repositories. It works even
-after Mint publishes newer stock packages. It also removes
-`/var/lib/cinnamon-screencast-fix`.
+It finds the current stock versions from the apt repositories. It works even
+after Mint publishes newer stock packages. It also removes the old state
+folder `/var/lib/cinnamon-screencast-fix` from earlier versions.
 
 Check the result with `./check-screencast.sh --no-stream`. The versions will be
 `6.8.9+mint27` and `1.2.4+mint27` again, and the check script will fail,
@@ -229,10 +230,13 @@ sudo apt install --allow-downgrades \
 
 ## 5. What this fix changes
 
-Only two packages are changed. Their version numbers get a `+screencastN`
-suffix, so it is easy to see what is installed.
+Only two packages are changed. Their version numbers include `mint27+screencastN`,
+so it is easy to see what is installed. These versions sort above the current
+stock versions (`6.8.9+mint27` and `1.2.4+mint27`) but below later Mint
+versions, like `+mint28`. So a normal Mint update replaces the fix with the
+stock packages.
 
-### Muffin 6.8.9 -> 6.8.9+screencast7
+### Muffin 6.8.9 -> 6.8.9+mint27+screencast8
 
 This build is for 100% display scale only. Fractional scaling changes are not
 included.
@@ -260,7 +264,7 @@ included.
    buffer is ready yet instead of waiting for window damage.
 6. `debian/changelog`: version entries for the local build.
 
-### xdg-desktop-portal-xapp 1.2.4 -> 1.2.4+screencast5
+### xdg-desktop-portal-xapp 1.2.4 -> 1.2.4+mint27+screencast6
 
 1. **ScreenCast backend** (from PR #31): new files in `src/screencast/`
    (`screencast.c`, `screencastdialog.c`, `muffinscreencast.c` and headers) and
@@ -302,8 +306,11 @@ Full diffs against the original Mint sources are in `patches/`:
 - No changes to `/etc`, your home folder, network, kernel, systemd, PipeWire,
   user groups or login screen.
 - No packages are removed. Only 5 existing Mint packages are replaced.
-- The revert puts the original 5 packages back. Nothing is left behind after
-  `revert.sh`.
+- No package is held or pinned, so the fix does not block Mint updates.
+- A newer Mint package replaces the fix automatically. After that, log out and
+  log in again to load the stock Muffin. No extra files are left behind.
+- The revert puts the stock packages back at any time. `revert.sh` also removes
+  the old state folder from earlier versions.
 
 ---
 
@@ -380,6 +387,8 @@ debs in `debs/`.
 - The first share in Chrome can show two pickers: Chrome's own window picker,
   then the Mint portal picker. Only the portal picker is ours. This is normal
   Chrome behavior.
-- If a system update upgrades `muffin` or `xdg-desktop-portal-xapp`, apt puts
-  the newer stock packages back. The fix is then removed. Run the one command
-  install again only if the stock version is still `6.8.9` / `1.2.4`.
+- This fix is temporary, until Mint 28 includes screen sharing. A Mint update
+  with a newer `muffin` or `xdg-desktop-portal-xapp` replaces the fix with the
+  stock packages. Log out and log in again after such an update.
+- Do not hold or pin these 5 packages. That would block Mint updates.
+- If you want stock Mint now, run the revert command in section 3.

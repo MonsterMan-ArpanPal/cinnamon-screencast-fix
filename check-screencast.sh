@@ -18,8 +18,8 @@ RAW_BASE="https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screenc
 TMP_DIR=""
 cleanup() { [ -n "$TMP_DIR" ] && rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
-EXPECTED_MUFFIN="6.8.9+screencast7"
-EXPECTED_PORTAL="1.2.4+screencast5"
+EXPECTED_MUFFIN="6.8.9+mint27+screencast8"
+EXPECTED_PORTAL="1.2.4+mint27+screencast6"
 MUFFIN_PKGS=(muffin muffin-common libmuffin0 gir1.2-meta-muffin-0.0)
 RUN_STREAM=1
 failed=0

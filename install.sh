@@ -17,16 +17,15 @@ REPO_ARCHIVE="https://github.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/arc
 TMP_DIR=""
 cleanup() { [ -n "$TMP_DIR" ] && rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
-STATE_DIR="/var/lib/cinnamon-screencast-fix"
-STATE_FILE="$STATE_DIR/stock-versions"
+OLD_STATE_DIR="/var/lib/cinnamon-screencast-fix"
 
 PKGS=(muffin muffin-common libmuffin0 gir1.2-meta-muffin-0.0 xdg-desktop-portal-xapp)
 DEBS=(
-  muffin_6.8.9+screencast7_amd64.deb
-  muffin-common_6.8.9+screencast7_all.deb
-  libmuffin0_6.8.9+screencast7_amd64.deb
-  gir1.2-meta-muffin-0.0_6.8.9+screencast7_amd64.deb
-  xdg-desktop-portal-xapp_1.2.4+screencast5_amd64.deb
+  muffin_6.8.9+mint27+screencast8_amd64.deb
+  muffin-common_6.8.9+mint27+screencast8_all.deb
+  libmuffin0_6.8.9+mint27+screencast8_amd64.deb
+  gir1.2-meta-muffin-0.0_6.8.9+mint27+screencast8_amd64.deb
+  xdg-desktop-portal-xapp_1.2.4+mint27+screencast6_amd64.deb
 )
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -62,46 +61,39 @@ stock_version() {
     | grep -v '+screencast' | sort -V | tail -n 1
 }
 
-# --- Save the stock versions once ---
-if [ ! -f "$STATE_FILE" ]; then
-  mkdir -p "$STATE_DIR"
-  : > "$STATE_FILE"
-  for p in "${PKGS[@]}"; do
-    v="$(dpkg-query -W -f='${Version}' "$p" 2>/dev/null || true)"
-    case "$v" in
-      *+screencast*) v="$(stock_version "$p")" ;;
-    esac
-    if [ -z "$v" ]; then
-      rm -f "$STATE_FILE"
-      fail "Cannot find the stock Mint version of $p. Run 'sudo apt-get update' and try again."
-    fi
-    echo "$p $v" >> "$STATE_FILE"
-  done
-  echo "Saved stock package versions in $STATE_FILE"
-fi
-
-# Put the stock packages back and remove the state file.
+# Put the current stock Mint packages back.
 restore_stock() {
   local specs=() p v
-  while read -r p v; do
+  for p in "${PKGS[@]}"; do
+    v="$(stock_version "$p")"
+    if [ -z "$v" ]; then
+      apt-get update -q
+      v="$(stock_version "$p")"
+    fi
+    [ -n "$v" ] || return 1
     specs+=("$p=$v")
-  done < "$STATE_FILE"
+  done
   DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "${specs[@]}"
-  local rc=$?
-  if [ $rc -eq 0 ]; then
-    rm -rf "$STATE_DIR"
-  fi
-  return $rc
 }
 
 # --- Install ---
 deb_paths=()
 for f in "${DEBS[@]}"; do
+  p="$(dpkg-deb -f "$HERE/debs/$f" Package)"
+  want="$(dpkg-deb -f "$HERE/debs/$f" Version)"
+  got="$(dpkg-query -W -f='${Version}' "$p" 2>/dev/null || true)"
+  # Never downgrade a newer stock Mint package. Only replace the old local fix.
+  if [ -n "$got" ] && dpkg --compare-versions "$got" gt "$want"; then
+    case "$got" in
+      *+screencast*) ;;
+      *) fail "Installed $p $got is newer than this temporary fix ($want). Installation stopped so your newer Mint packages are not downgraded." ;;
+    esac
+  fi
   deb_paths+=("$HERE/debs/$f")
 done
 
-echo "Installing the screen sharing fix..."
-if ! DEBIAN_FRONTEND=noninteractive apt-get install -y "${deb_paths[@]}"; then
+echo "Installing the temporary screen sharing fix..."
+if ! DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "${deb_paths[@]}"; then
   echo "Install failed. Rolling back to the stock Mint packages..." >&2
   if restore_stock; then
     fail "Install failed. The stock Mint packages are back. Nothing was changed."
@@ -123,6 +115,9 @@ for f in "${DEBS[@]}"; do
   fi
 done
 
+# Remove the old state folder from earlier versions of this fix.
+rm -rf "$OLD_STATE_DIR"
+
 # Restart the portal for the user who ran sudo (best effort).
 if [ -n "${SUDO_USER:-}" ]; then
   uid="$(id -u "$SUDO_USER")"
@@ -135,8 +130,9 @@ fi
 
 cat <<EOF
 
-Done. The screen sharing fix is installed.
+Done. The temporary screen sharing fix is installed.
 - Log out and back in. Muffin only loads the fix after a new login.
 - Check it with: ./check-screencast.sh
 - Go back to stock Mint at any time with: sudo ./revert.sh
+- A newer Mint package will replace this fix automatically. Do not hold it.
 EOF

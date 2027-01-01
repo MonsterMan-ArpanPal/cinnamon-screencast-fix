@@ -669,7 +669,16 @@ diff --git a/debian/changelog b/debian/changelog
 index 4869ded..abb1e38 100644
 --- a/debian/changelog
 +++ b/debian/changelog
-@@ -1,3 +1,33 @@
+@@ -1,3 +1,42 @@
++xdg-desktop-portal-xapp (1.2.4+mint27+screencast6) adrien; urgency=medium
++
++  * Temporary workaround for Linux Mint 27 until Mint 28.
++  * Version sorts above 1.2.4+mint27 but below later Mint versions, so a
++    normal Mint update puts the stock packages back automatically.
++  * Same ScreenCast fix as 1.2.4+screencast5.
++
++ -- Local Build <local@localhost>  Sat, 02 Jan 2027 01:10:00 +0000
++
 +xdg-desktop-portal-xapp (1.2.4+screencast5) adrien; urgency=medium
 +
 +  * ScreenCast: Stop preview image work when the user clicks Share, so the
