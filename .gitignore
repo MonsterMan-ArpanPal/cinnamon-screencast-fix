@@ -8,3 +8,7 @@
 # Local tool folders
 /.cloud-attachments/
 /.freebuff/
+
+# Python cache
+__pycache__/
+*.pyc

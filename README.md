@@ -1,8 +1,8 @@
 # Cinnamon Screen Sharing Fix for Linux Mint 27 (Wayland)
 
-This fix makes screen sharing work on **Linux Mint 27 Cinnamon Wayland**.
-You can share your whole screen or one window in Google Meet, Chrome, Brave,
-Discord and other apps that use the ScreenCast portal.
+This fix makes screen sharing work on **Linux Mint 27 Cinnamon Wayland** at
+100% display scale. You can share your whole screen or one window in Google
+Meet, Chrome, Brave, Discord and other apps that use the ScreenCast portal.
 
 It installs two small rebuilds of Mint packages:
 
@@ -22,13 +22,12 @@ no extra services, no new apt repositories.
 
 - Linux Mint 27 Cinnamon, **Wayland** session
 - 64-bit (amd64) computer
-- An internet connection is not needed for the install. The stock Mint
-  packages are already in your apt cache. **Keep the internet on** if you can,
-  so `apt` can solve dependencies.
+- Internet access, so `apt` can solve dependencies
 
 **Steps**
 
-1. Open a terminal in this folder.
+1. Clone this repository or download the ZIP, then open a terminal in the
+   folder.
 2. Run the install script:
 
    ```bash
@@ -58,29 +57,44 @@ After you log out and log in again, open a terminal in this folder and run:
 ./check-screencast.sh
 ```
 
-You should see:
+The script prints `PASS` or `FAIL` for each item:
 
-| Item | Good result |
+| Check | Good result |
 | --- | --- |
-| `muffin` | `6.8.9+screencast6` |
-| `muffin-common` | `6.8.9+screencast6` |
-| `libmuffin0` | `6.8.9+screencast6` |
-| `gir1.2-meta-muffin-0.0` | `6.8.9+screencast6` |
-| `xdg-desktop-portal-xapp` | `1.2.4+screencast2` |
-| `XDG_SESSION_TYPE` | `wayland` |
-| Muffin ScreenCast `Version` | a number (for example `3`) |
-| Portal ScreenCast `version` | a number (for example `3`) |
+| System | Linux Mint 27, amd64, Wayland, Cinnamon |
+| `muffin` | `6.8.9+screencast7` |
+| `muffin-common` | `6.8.9+screencast7` |
+| `libmuffin0` | `6.8.9+screencast7` |
+| `gir1.2-meta-muffin-0.0` | `6.8.9+screencast7` |
+| `xdg-desktop-portal-xapp` | `1.2.4+screencast5` |
+| Portal backend file | `xapp-screencast.portal` is installed |
+| Services | PipeWire, `xdg-desktop-portal` and `xdg-desktop-portal-xapp` are active |
+| Muffin ScreenCast service | a version number, for example `3` |
+| Portal ScreenCast interface | a version number, for example `3` |
+| Direct stream test | PipeWire node is in the graph as a video stream |
 
-If the Muffin ScreenCast line says it is not available, log out and log in
-again. The old Muffin is still in memory until you log in again.
+The last line of the output is `PASS` or `FAIL`. The script exits with code 0
+on success and 1 on failure.
 
-Optional direct test of the Muffin ScreenCast service (no dialog):
+If the Muffin ScreenCast line fails, log out and log in again. The old Muffin
+is still in memory until you log in again.
+
+The check script runs a direct test of the Muffin ScreenCast service with no
+dialog. To skip that test, run:
+
+```bash
+./check-screencast.sh --no-stream
+```
+
+You can also run the direct test by itself:
 
 ```bash
 python3 test-muffin-screencast.py
 ```
 
-It should print `PipeWireStreamAdded node id:` and `Node in PipeWire graph: yes`.
+It picks a connected display connector automatically. To test a different
+connector, pass it as an argument, for example
+`python3 test-muffin-screencast.py DP-1`.
 
 **Real test**
 
@@ -90,9 +104,10 @@ It should print `PipeWireStreamAdded node id:` and `Node in PipeWire graph: yes`
 4. Click **Share**.
 
 Good result: the portal picker shows **once** after Meet's Share button, and
-the video is smooth at 100% and 125% display scale.
+the video is smooth. The picker updates in place when you switch between
+Entire screen and Window.
 
-Note: Chrome shows its own picker first on the first share. That is normal
+Note: Chrome can show its own picker first on the first share. That is normal
 Chrome behavior and not part of this fix.
 
 ---
@@ -120,8 +135,9 @@ it finds the current stock versions from the apt repositories. It works even
 after Mint publishes newer stock packages. It also removes
 `/var/lib/cinnamon-screencast-fix`.
 
-Check the result with `./check-screencast.sh`. The versions will be
-`6.8.9+mint27` and `1.2.4+mint27` again.
+Check the result with `./check-screencast.sh --no-stream`. The versions will be
+`6.8.9+mint27` and `1.2.4+mint27` again, and the check script will fail,
+because the fix is removed.
 
 You can also do the revert by hand, without the script:
 
@@ -159,10 +175,8 @@ still revert.
 
 5. Log out. Pick **Cinnamon (Wayland)** again.
 
-Yes, X11 still works for this. The packages are system-wide, so the X11
-session also contains the changed files, but X11 Cinnamon starts normally and
-lets you run the revert. On X11, screen sharing does not use this portal path,
-so the stock packages are the right choice there.
+On X11, screen sharing does not use this portal path, so the stock packages
+are the right choice there.
 
 **If X11 does not work either:**
 
@@ -191,10 +205,10 @@ sudo apt install --allow-downgrades \
 Only two packages are changed. Their version numbers get a `+screencastN`
 suffix, so it is easy to see what is installed.
 
-### Muffin 6.8.9 -> 6.8.9+screencast6
+### Muffin 6.8.9 -> 6.8.9+screencast7
 
-This build is for the normal 100% scale. The fractional scaling screen cast
-changes from `+screencast3` to `+screencast5` were removed.
+This build is for 100% display scale only. Fractional scaling changes are not
+included.
 
 1. **`debian/rules`**: build with `-Dremote_desktop=true`. This turns on the
    D-Bus service `org.cinnamon.Muffin.ScreenCast`. This service does the real
@@ -208,15 +222,18 @@ changes from `+screencast3` to `+screencast5` were removed.
    maximized Chromium/Electron windows on Wayland (Cinnamon #14196).
 4. **`src/backends/meta-screen-cast-window-stream-src.c`**: record a full
    frame when a shared window changes. Before, it sent only cursor updates,
-   so the shared window stayed frozen.
+   so the shared window stayed frozen. Window streams also use the display
+   refresh rate instead of a fixed 60 fps.
 5. **`src/backends/meta-screen-cast-stream-src.c`**: watch the stream's
    PipeWire links on a separate connection. PipeWire 1.6 can keep a producer
    stream in the streaming state after the consumer stops or disconnects.
    Capture now stops until a consumer links again. Fixes high CPU and GPU
-   use and lag after a screen share ends.
+   use and lag after a screen share ends. Use 4 PipeWire buffers instead of
+   16 (less memory to allocate at start), and retry the first frame when no
+   buffer is ready yet instead of waiting for window damage.
 6. `debian/changelog`: version entries for the local build.
 
-### xdg-desktop-portal-xapp 1.2.4 -> 1.2.4+screencast2
+### xdg-desktop-portal-xapp 1.2.4 -> 1.2.4+screencast5
 
 1. **ScreenCast backend** (from PR #31): new files in `src/screencast/`
    (`screencast.c`, `screencastdialog.c`, `muffinscreencast.c` and headers) and
@@ -230,9 +247,23 @@ changes from `+screencast3` to `+screencast5` were removed.
    Chrome sends `persist_mode=1` and the restore token on every
    `SelectSources` call. The backend now remembers the selected monitor or
    window and starts the stream again without showing the picker a second time.
-3. `src/meson.build`, `src/xdg-desktop-portal-xapp.c`, `data/meson.build`,
+3. **One picker window** (in `src/screencast/screencast.c` and
+   `screencastdialog.c`): Chrome starts a new portal request when you switch
+   between Entire screen and Window in its preview picker. The backend now
+   reuses the same window and updates its contents in place instead of opening
+   a new window. A cancelled request keeps the window for a short time so the
+   next request can take it over.
+4. **Faster picker**: the window shows immediately. It no longer waits for
+   the first 4 preview images. Previews are cached while you switch between
+   Entire screen and Window. The extra 100 ms wait after clicking Share was
+   removed.
+5. **Cleanup**: removed the old dialog destroy code and merged the repeated
+   monitor and window item creation code into helpers.
+6. **Faster start**: preview image work stops at once when you click Share,
+   so it does not slow down the start of the stream.
+7. `src/meson.build`, `src/xdg-desktop-portal-xapp.c`, `data/meson.build`,
    `debian/control`: register the new backend and files.
-4. `debian/changelog`: version entries for the local build.
+8. `debian/changelog`: version entries for the local build.
 
 Full diffs against the original Mint sources are in `patches/`:
 
@@ -255,10 +286,11 @@ Full diffs against the original Mint sources are in `patches/`:
 | --- | --- |
 | `install.sh` | Install the fix. Rolls back on error. |
 | `revert.sh` | Put the stock Mint packages back. |
-| `check-screencast.sh` | Check the installed versions and services. |
+| `check-screencast.sh` | Check the installed packages, services and stream. |
 | `test-muffin-screencast.py` | Direct test of the Muffin ScreenCast service. |
 | `debs/` | Prebuilt packages for Linux Mint 27 amd64. |
 | `patches/` | Source diffs against the stock Mint sources. |
+| `LICENSE` | GPL-3.0-or-later license text. |
 
 ---
 
@@ -282,6 +314,13 @@ debs in `debs/`.
    patch -p1 < ../patches/xdg-desktop-portal-xapp.patch
    ```
 
+   The portal patch adds new files. Use `git apply` if `patch` warns about
+   new files:
+
+   ```bash
+   git apply ../patches/xdg-desktop-portal-xapp.patch
+   ```
+
 3. Install the build tools:
 
    ```bash
@@ -292,19 +331,24 @@ debs in `debs/`.
 4. Build the packages in each source folder:
 
    ```bash
+   # Muffin
    DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -us -uc -j$(nproc)
+
+   # Portal
+   DEB_BUILD_OPTIONS="nocheck" dpkg-buildpackage -b -us -uc -j$(nproc)
    ```
 
-5. Update the file names in `install.sh` (`DEBS=(...)`) and copy the new debs
-   into `debs/`. Also bump `debian/changelog` and the version in
-   `check-screencast.sh`/README if you change them.
+5. Copy the new debs into `debs/`, remove the old debs, and update the file
+   names in `install.sh` (`DEBS=(...)`). Also update the version in
+   `check-screencast.sh`, `README.md` and `debian/changelog` if you change it.
 
 ---
 
 ## 8. Notes and limits
 
 - Tested on: Linux Mint 27 Cinnamon, Wayland, one laptop display `eDP-1`
-  (1920x1080), scale 100% and 125%, Google Meet in Chrome/Brave.
+  (1920x1080), 100% display scale, Google Meet in Chrome/Brave.
+- This fix is for 100% display scale. It does not change fractional scaling.
 - The fix is for Mint 27 amd64 only. Do not install it on other versions or
   distributions.
 - The first share in Chrome can show two pickers: Chrome's own window picker,
@@ -313,3 +357,15 @@ debs in `debs/`.
 - If a system update upgrades `muffin` or `xdg-desktop-portal-xapp`, apt puts
   the newer stock packages back. The fix is then removed. Run `sudo ./install.sh`
   again only if the stock version is still `6.8.9` / `1.2.4`.
+
+---
+
+## 9. License
+
+This project is free software, licensed under the GNU General Public License
+version 3 or later. See `LICENSE` for the full text.
+
+The patches and rebuilt packages are based on Linux Mint code and keep the
+original licenses of those projects: Muffin is GPL-2.0-or-later, and
+xdg-desktop-portal-xapp contains LGPL-2.1-or-later and GPL-2.0-or-later code.
+The GPL-3.0-or-later license is compatible with those licenses.

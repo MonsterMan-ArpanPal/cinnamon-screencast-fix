@@ -11,11 +11,11 @@ STATE_FILE="$STATE_DIR/stock-versions"
 
 PKGS=(muffin muffin-common libmuffin0 gir1.2-meta-muffin-0.0 xdg-desktop-portal-xapp)
 DEBS=(
-  muffin_6.8.9+screencast6_amd64.deb
-  muffin-common_6.8.9+screencast6_all.deb
-  libmuffin0_6.8.9+screencast6_amd64.deb
-  gir1.2-meta-muffin-0.0_6.8.9+screencast6_amd64.deb
-  xdg-desktop-portal-xapp_1.2.4+screencast2_amd64.deb
+  muffin_6.8.9+screencast7_amd64.deb
+  muffin-common_6.8.9+screencast7_all.deb
+  libmuffin0_6.8.9+screencast7_amd64.deb
+  gir1.2-meta-muffin-0.0_6.8.9+screencast7_amd64.deb
+  xdg-desktop-portal-xapp_1.2.4+screencast5_amd64.deb
 )
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
