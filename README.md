@@ -317,7 +317,6 @@ Full diffs against the original Mint sources are in `patches/`:
 | `test-muffin-screencast.py` | Direct test of the Muffin ScreenCast service. |
 | `debs/` | Prebuilt packages for Linux Mint 27 amd64. |
 | `patches/` | Source diffs against the stock Mint sources. |
-| `LICENSE` | GPL-3.0-or-later license text. |
 
 ---
 
@@ -384,15 +383,3 @@ debs in `debs/`.
 - If a system update upgrades `muffin` or `xdg-desktop-portal-xapp`, apt puts
   the newer stock packages back. The fix is then removed. Run the one command
   install again only if the stock version is still `6.8.9` / `1.2.4`.
-
----
-
-## 9. License
-
-This project is free software, licensed under the GNU General Public License
-version 3 or later. See `LICENSE` for the full text.
-
-The patches and rebuilt packages are based on Linux Mint code and keep the
-original licenses of those projects: Muffin is GPL-2.0-or-later, and
-xdg-desktop-portal-xapp contains LGPL-2.1-or-later and GPL-2.0-or-later code.
-The GPL-3.0-or-later license is compatible with those licenses.
