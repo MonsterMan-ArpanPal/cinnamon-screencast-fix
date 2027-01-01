@@ -1,12 +1,23 @@
 #!/bin/bash
 # Check that the screen sharing fix is installed and active.
 # Run with: ./check-screencast.sh
+# Or straight from GitHub:
+#   curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/check-screencast.sh | bash
 # Options:
 #   --no-stream   skip the direct Muffin ScreenCast stream test
 
 set -uo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="${BASH_SOURCE[0]:-}"
+if [ -n "$SELF" ] && [ -f "$SELF" ]; then
+  HERE="$(cd "$(dirname "$SELF")" && pwd)"
+else
+  HERE=""
+fi
+RAW_BASE="https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main"
+TMP_DIR=""
+cleanup() { [ -n "$TMP_DIR" ] && rm -rf "$TMP_DIR"; }
+trap cleanup EXIT
 EXPECTED_MUFFIN="6.8.9+screencast7"
 EXPECTED_PORTAL="1.2.4+screencast5"
 MUFFIN_PKGS=(muffin muffin-common libmuffin0 gir1.2-meta-muffin-0.0)
@@ -17,7 +28,12 @@ for arg in "$@"; do
   case "$arg" in
     --no-stream) RUN_STREAM=0 ;;
     -h|--help)
-      sed -n '2,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      if [ -n "$SELF" ] && [ -f "$SELF" ]; then
+        sed -n '2,8p' "$SELF" | sed 's/^# \{0,1\}//'
+      else
+        echo "Check that the screen sharing fix is installed and active."
+        echo "Options: --no-stream  skip the direct Muffin ScreenCast stream test"
+      fi
       exit 0
       ;;
     *)
@@ -116,10 +132,24 @@ fi
 
 if [ "$RUN_STREAM" -eq 1 ]; then
   section "Direct stream test"
-  if python3 "$HERE/test-muffin-screencast.py"; then
-    pass "Muffin ScreenCast stream test"
+  TEST_SCRIPT=""
+  if [ -n "$HERE" ] && [ -f "$HERE/test-muffin-screencast.py" ]; then
+    TEST_SCRIPT="$HERE/test-muffin-screencast.py"
   else
-    bad "Muffin ScreenCast stream test failed"
+    command -v curl >/dev/null 2>&1 || bad "curl is needed to download test-muffin-screencast.py"
+    if command -v curl >/dev/null 2>&1; then
+      TMP_DIR="$(mktemp -d)"
+      TEST_SCRIPT="$TMP_DIR/test-muffin-screencast.py"
+      curl -fsSL "$RAW_BASE/test-muffin-screencast.py" -o "$TEST_SCRIPT" \
+        || { TEST_SCRIPT=""; bad "Cannot download test-muffin-screencast.py"; }
+    fi
+  fi
+  if [ -n "$TEST_SCRIPT" ]; then
+    if python3 "$TEST_SCRIPT"; then
+      pass "Muffin ScreenCast stream test"
+    else
+      bad "Muffin ScreenCast stream test failed"
+    fi
   fi
 fi
 

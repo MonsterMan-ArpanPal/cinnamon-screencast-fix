@@ -24,7 +24,19 @@ no extra services, no new apt repositories.
 - 64-bit (amd64) computer
 - Internet access, so `apt` can solve dependencies
 
-**Steps**
+**One command install**
+
+Copy and paste this command in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/install.sh | sudo bash
+```
+
+The script downloads this repository, installs the 5 packages and shows the
+result. Then **log out and log back in**. Muffin only loads the fix after a
+new login. After that, run the check command in section 2.
+
+**Install from a clone (optional)**
 
 1. Clone this repository or download the ZIP, then open a terminal in the
    folder.
@@ -34,7 +46,7 @@ no extra services, no new apt repositories.
    sudo ./install.sh
    ```
 
-3. **Log out and log back in.** Muffin only loads the fix after a new login.
+3. **Log out and log back in.**
 4. Run the check script (see below).
 
 **What the script does**
@@ -51,7 +63,13 @@ no extra services, no new apt repositories.
 
 ## 2. Check
 
-After you log out and log in again, open a terminal in this folder and run:
+After you log out and log in again, copy and paste this command in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/check-screencast.sh | bash
+```
+
+If you cloned the repository, you can also run it from the folder:
 
 ```bash
 ./check-screencast.sh
@@ -80,13 +98,19 @@ If the Muffin ScreenCast line fails, log out and log in again. The old Muffin
 is still in memory until you log in again.
 
 The check script runs a direct test of the Muffin ScreenCast service with no
-dialog. To skip that test, run:
+dialog. To skip that test from a clone, run:
 
 ```bash
 ./check-screencast.sh --no-stream
 ```
 
-You can also run the direct test by itself:
+To skip it with the copy-paste command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/check-screencast.sh | bash -s -- --no-stream
+```
+
+You can also run the direct test by itself from a clone:
 
 ```bash
 python3 test-muffin-screencast.py
@@ -114,11 +138,14 @@ Chrome behavior and not part of this fix.
 
 ## 3. Revert to the stock system (undo the fix)
 
-Run this at any time:
+Copy and paste this command in a terminal at any time:
 
 ```bash
-sudo ./revert.sh
+curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/revert.sh | sudo bash
 ```
+
+If you cloned the repository, you can also run `sudo ./revert.sh` from the
+folder.
 
 Then log out and log back in.
 
@@ -167,10 +194,10 @@ still revert.
    your name).
 2. Choose **Cinnamon** (the X11 session, not "Cinnamon (Wayland)").
 3. Log in.
-4. Open a terminal in this folder and run:
+4. Open a terminal and run:
 
    ```bash
-   sudo ./revert.sh
+   curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/revert.sh | sudo bash
    ```
 
 5. Log out. Pick **Cinnamon (Wayland)** again.
@@ -182,10 +209,10 @@ are the right choice there.
 
 1. Press `Ctrl+Alt+F3` to switch to a text console (TTY).
 2. Log in with your user name and password.
-3. Go to this folder and run:
+3. Run:
 
    ```bash
-   sudo ./revert.sh
+   curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/revert.sh | sudo bash
    ```
 
 4. Run `sudo reboot`.
@@ -355,8 +382,8 @@ debs in `debs/`.
   then the Mint portal picker. Only the portal picker is ours. This is normal
   Chrome behavior.
 - If a system update upgrades `muffin` or `xdg-desktop-portal-xapp`, apt puts
-  the newer stock packages back. The fix is then removed. Run `sudo ./install.sh`
-  again only if the stock version is still `6.8.9` / `1.2.4`.
+  the newer stock packages back. The fix is then removed. Run the one command
+  install again only if the stock version is still `6.8.9` / `1.2.4`.
 
 ---
 

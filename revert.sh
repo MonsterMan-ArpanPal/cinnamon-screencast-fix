@@ -1,6 +1,8 @@
 #!/bin/bash
 # Put the stock Linux Mint 27 packages back and remove the screen sharing fix.
 # Run with: sudo ./revert.sh
+# Or straight from GitHub:
+#   curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/revert.sh | sudo bash
 
 set -uo pipefail
 

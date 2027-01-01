@@ -2,10 +2,21 @@
 # Install the Cinnamon screen sharing fix on Linux Mint 27 (amd64).
 # If anything fails, the script puts the stock Linux Mint packages back.
 # Run with: sudo ./install.sh
+# Or straight from GitHub:
+#   curl -fsSL https://raw.githubusercontent.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/main/install.sh | sudo bash
 
 set -uo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="${BASH_SOURCE[0]:-}"
+if [ -n "$SELF" ] && [ -f "$SELF" ]; then
+  HERE="$(cd "$(dirname "$SELF")" && pwd)"
+else
+  HERE=""
+fi
+REPO_ARCHIVE="https://github.com/MonsterMan-ArpanPal/cinnamon-screencast-fix/archive/refs/heads/main.tar.gz"
+TMP_DIR=""
+cleanup() { [ -n "$TMP_DIR" ] && rm -rf "$TMP_DIR"; }
+trap cleanup EXIT
 STATE_DIR="/var/lib/cinnamon-screencast-fix"
 STATE_FILE="$STATE_DIR/stock-versions"
 
@@ -28,6 +39,18 @@ if [ "${ID:-}" != "linuxmint" ] || [ "${VERSION_ID:-}" != "27" ]; then
   fail "This fix is for Linux Mint 27 only. Found: ${PRETTY_NAME:-unknown}."
 fi
 [ "$(dpkg --print-architecture)" = "amd64" ] || fail "This fix is for amd64 (x86_64) only."
+
+# When run from a copy-pasted command, download the package files from GitHub.
+if [ -z "$HERE" ] || [ ! -d "$HERE/debs" ]; then
+  command -v curl >/dev/null 2>&1 || fail "curl is needed to download the packages."
+  TMP_DIR="$(mktemp -d)" || fail "Cannot create a temp folder."
+  echo "Downloading the screen sharing fix from GitHub..."
+  curl -fsSL "$REPO_ARCHIVE" | tar -xz -C "$TMP_DIR" \
+    || fail "Download failed. Check your internet connection and try again."
+  HERE="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+  [ -n "$HERE" ] || fail "Download failed: the archive is empty."
+fi
+
 for f in "${DEBS[@]}"; do
   [ -f "$HERE/debs/$f" ] || fail "Missing package file: debs/$f"
 done
